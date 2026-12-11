@@ -166,13 +166,14 @@ var SaveStore = (function () {
   }
 
   function loadSettings() {
-    var def = { sound: true, lastBackup: 0 };
+    var def = { sound: true, lastBackup: 0, notify: false };
     if (!available) return def;
     try {
       var d = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || window.localStorage.getItem(OLD_SETTINGS_KEY) || '{}');
       return {
         sound: typeof d.sound === 'boolean' ? d.sound : true,
-        lastBackup: num(d.lastBackup, 0, 8.64e15, 0)
+        lastBackup: num(d.lastBackup, 0, 8.64e15, 0),
+        notify: d.notify === true
       };
     } catch (e) {
       return def;
@@ -181,7 +182,7 @@ var SaveStore = (function () {
 
   function saveSettings(st) {
     if (!available) return;
-    try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ sound: !!st.sound, lastBackup: Number(st.lastBackup) || 0 })); } catch (e) { /* ignore */ }
+    try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ sound: !!st.sound, lastBackup: Number(st.lastBackup) || 0, notify: !!st.notify })); } catch (e) { /* ignore */ }
   }
 
   return {

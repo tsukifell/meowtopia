@@ -23,6 +23,7 @@ var UI = (function () {
     pin: ['.kkk.', 'khhhk', 'khwhk', 'khhhk', '.khk.', '..k..'],
     folder: ['kkk.....', 'kyyk....', 'kkkkkkkk', 'kyyyyyyk', 'kyyyyyyk', 'kyyyyyyk', 'kkkkkkkk'],
     floppy: ['kkkkkkk.', 'kbwwwbbk', 'kbwwwbbk', 'kbbbbbbk', 'kbkkkkbk', 'kbkwwkbk', 'kbkwwkbk', 'kkkkkkkk'],
+    bell: ['..kk..', '.kyyk.', 'kyyyyk', 'kyyyyk', 'kyyyyk', 'kkkkkk', '..kk..'],
     brush: ['....kk', '...kpk', '..kpk.', '.kkk..', 'kyyk..', 'kyk...', 'kk....']
   };
 
@@ -146,7 +147,7 @@ var UI = (function () {
       levelUp: $('#levelUp'), levelUpTitle: $('#levelUpTitle'), levelUpSub: $('#levelUpSub'),
       catName: $('#catName'), catStatus: $('#catStatus'), hint: $('#hint'),
       modal: $('#modal'), modalTitle: $('#modalTitle'), modalBody: $('#modalBody'), modalActions: $('#modalActions'),
-      soundBtn: $('#soundBtn'), dataBtn: $('#dataBtn'), styleBtn: $('#styleBtn'),
+      soundBtn: $('#soundBtn'), dataBtn: $('#dataBtn'), alertsBtn: $('#alertsBtn'), styleBtn: $('#styleBtn'),
       undoResetBtn: $('#undoResetBtn'), restoreSetupBtn: $('#restoreSetupBtn'), importFile: $('#importFile'),
       brand: $('#brand'), tagline: $('#tagline'), version: $('#version'), keychain: $('#keychain'),
       scenePrev: $('#scenePrev'), sceneNext: $('#sceneNext'), sceneBtn: $('#sceneBtn'), sceneLabel: $('#sceneLabel'),
@@ -211,6 +212,7 @@ var UI = (function () {
 
     els.soundBtn.addEventListener('click', function () { handlers.onToggleSound(); });
     els.dataBtn.addEventListener('click', function () { handlers.onOpenData(); });
+    els.alertsBtn.addEventListener('click', function () { handlers.onOpenAlerts(); });
     els.restoreSetupBtn.addEventListener('click', function () { Sfx.play('click'); pickFile(); });
     els.undoResetBtn.addEventListener('click', function () { handlers.onUndoReset(); });
     els.importFile.addEventListener('change', function () {
@@ -847,6 +849,25 @@ var UI = (function () {
     openModal('SAVE DATA', [list], [{ label: 'CLOSE' }]);
   }
 
+  /** info: { on, permission, secure } */
+  function openAlerts(info) {
+    var list = document.createElement('div');
+    list.className = 'menu-list';
+    var on = info.on;
+    list.appendChild(textBlock('NOTIFICATIONS: ' + (on ? 'ON' : 'OFF'), on ? TONE.good : TONE.warn));
+    if (info.permission === 'unsupported') {
+      list.appendChild(textBlock('NOTIFICATIONS ARE NOT AVAILABLE HERE. OPEN THE GAME FROM HTTPS OR LOCALHOST IN A MODERN BROWSER.', TONE.bad));
+    } else if (info.permission === 'denied') {
+      list.appendChild(textBlock('NOTIFICATIONS ARE BLOCKED. ALLOW THEM IN YOUR BROWSER SITE SETTINGS, THEN TRY AGAIN.', TONE.bad));
+    }
+    list.appendChild(menuButton(on ? 'TURN OFF' : 'TURN ON', 'bell', function () { handlers.onToggleNotify(); }));
+    list.appendChild(menuButton('SEND TEST NOW', null, function () { handlers.onTestNotify(0); }));
+    list.appendChild(menuButton('TEST IN 10 SEC', null, function () { closeModal(); handlers.onTestNotify(10); }));
+    list.appendChild(textBlock('GET AN ALERT WHEN YOUR CAT WAKES UP FULLY RESTED, OR GETS HUNGRY, SAD, TIRED OR DIRTY.', TONE.calm));
+    list.appendChild(textBlock('ALERTS ONLY ARRIVE WHILE THE GAME IS STILL RUNNING (E.G. IN ANOTHER TAB OR MINIMISED), NOT AFTER IT IS CLOSED.', TONE.calm));
+    openModal('ALERTS', [list], [{ label: 'CLOSE' }]);
+  }
+
   /** Show what is inside a backup before replacing anything. */
   function confirmRestore(st, exportedAt, current, onYes) {
     var when = '';
@@ -882,6 +903,6 @@ var UI = (function () {
     closeModal: closeModal, isModalOpen: isModalOpen, measureStage: measureStage,
     openStyle: openStyle, refreshStyle: refreshStyle, openMap: openMap,
     applyShell: applyShell, setKeychain: setKeychain, jingle: jingle,
-    openData: openData, confirmRestore: confirmRestore, alertBox: alertBox, confirmReset: confirmReset
+    openData: openData, openAlerts: openAlerts, confirmRestore: confirmRestore, alertBox: alertBox, confirmReset: confirmReset
   };
 })();

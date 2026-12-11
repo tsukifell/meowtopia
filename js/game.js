@@ -58,7 +58,8 @@
       onShell: onShell, onBuyKeychain: onBuyKeychain, onEquipKeychain: onEquipKeychain,
       onJingle: function () { Sfx.play('jingle'); },
       onOpenData: onOpenData, onExport: onExport, onImportFile: onImportFile,
-      onUndoReset: onUndoReset, onInstall: onInstall
+      onUndoReset: onUndoReset, onInstall: onInstall,
+      onOpenAlerts: onOpenAlerts, onToggleNotify: onToggleNotify, onTestNotify: onTestNotify
     });
     UI.setSound(settings.sound);
 
@@ -119,6 +120,7 @@
     if (res.woke) {
       UI.toast(state.name + ' WOKE UP REFRESHED!', 'success');
       Sfx.play('wake');
+      notifyEvent('wake', petName() + ' woke up fully rested! Time to play.');
     }
 
     if (!state.sleeping && !away) {
@@ -151,10 +153,90 @@
         warned[stat] = true;
         UI.toast(state.name + ' ' + w[0], 'warn');
         Sfx.play('alert');
+        notifyEvent(stat, NOTIFY_TEXT[stat].replace('{name}', petName()));
       } else if (v >= w[1] + 10) {
         warned[stat] = false;
       }
     });
+  }
+
+  /* ---------- system notifications ---------- */
+  var NOTIFY_TEXT = {
+    hunger: '{name} is hungry! Come and fill the food bowl.',
+    happiness: '{name} is feeling lonely. Come and play!',
+    energy: '{name} is very tired and needs a nap.',
+    cleanliness: '{name} needs a bath!'
+  };
+
+  function petName() {
+    var n = state ? state.name.toLowerCase() : 'your cat';
+    return n.replace(/(^|[\s\-'])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
+  }
+
+  /** Only notify when the player is not looking at the game: the in-game toast covers the rest. */
+  function notifyEvent(tag, body) {
+    if (!settings.notify || !document.hidden) return;
+    Notify.send('Meowtopia', body, 'meowtopia-' + tag);
+  }
+
+  function alertsInfo() {
+    var p = Notify.permission();
+    return { on: settings.notify && p === 'granted', permission: p, secure: Pwa.secure };
+  }
+
+  function onOpenAlerts() {
+    if (!state) return;
+    Sfx.play('click');
+    UI.openAlerts(alertsInfo());
+  }
+
+  function onToggleNotify() {
+    if (settings.notify && Notify.permission() === 'granted') {
+      settings.notify = false;
+      SaveStore.saveSettings(settings);
+      UI.openAlerts(alertsInfo());
+      return;
+    }
+    Notify.request().then(function (p) {
+      settings.notify = p === 'granted';
+      SaveStore.saveSettings(settings);
+      if (settings.notify) {
+        Notify.send('Meowtopia', 'Notifications are on! You will hear from ' + petName() + '.', 'meowtopia-hello');
+        Sfx.play('coin');
+      } else {
+        Sfx.play('error');
+      }
+      UI.openAlerts(alertsInfo());
+    });
+  }
+
+  var testTimer = null;
+  /** Fire a sample notification now, or after a delay so the player can switch away first. */
+  function onTestNotify(delaySec) {
+    var p = Notify.permission();
+    if (p !== 'granted') {
+      Sfx.play('error');
+      UI.alertBox('CAN NOT TEST', p === 'unsupported'
+        ? 'NOTIFICATIONS ARE NOT AVAILABLE HERE. OPEN THE GAME FROM HTTPS OR LOCALHOST.'
+        : 'TURN NOTIFICATIONS ON FIRST AND ALLOW THEM IN THE BROWSER.');
+      return;
+    }
+    var samples = [
+      petName() + ' woke up fully rested! Time to play.',
+      NOTIFY_TEXT.hunger.replace('{name}', petName())
+    ];
+    var fire = function () {
+      Notify.send('Meowtopia (test)', samples[Math.floor(Math.random() * samples.length)], 'meowtopia-test')
+        .then(function (ok) { if (!ok) UI.toast('THE BROWSER DID NOT SHOW IT', 'error'); });
+    };
+    clearTimeout(testTimer);
+    if (!delaySec) {
+      fire();
+      Sfx.play('click');
+      return;
+    }
+    UI.toast('TEST IN ' + delaySec + ' SEC - SWITCH TABS NOW!', 'info');
+    testTimer = setTimeout(fire, delaySec * 1000);
   }
 
   function checkDaily() {

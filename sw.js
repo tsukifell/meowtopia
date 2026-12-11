@@ -1,6 +1,6 @@
 /* Meowtopia — service worker: caches every game file so the installed app works offline.
  * IMPORTANT: bump CACHE_VERSION whenever a game file changes, so players get the update. */
-var CACHE_VERSION = 'meowtopia-v1.2.0';
+var CACHE_VERSION = 'meowtopia-v1.3.0';
 
 var FILES = [
   './',
@@ -14,6 +14,7 @@ var FILES = [
   'js/cat.js',
   'js/storage.js',
   'js/pwa.js',
+  'js/notify.js',
   'js/ui.js',
   'js/game.js',
   'assets/icons/icon-32.png',
@@ -39,6 +40,19 @@ self.addEventListener('activate', function (event) {
         return null;
       }));
     }).then(function () { return self.clients.claim(); })
+  );
+});
+
+// Tapping a notification brings the game to the front (or opens it).
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if ('focus' in list[i]) return list[i].focus();
+      }
+      return self.clients.openWindow ? self.clients.openWindow('./index.html') : null;
+    })
   );
 });
 
