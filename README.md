@@ -15,19 +15,23 @@
   <img alt="PWA ready" src="https://img.shields.io/badge/PWA-ready-ffc6d6">
 </p>
 
-<!-- Tip: add a screenshot here, e.g. ![Meowtopia gameplay](docs/screenshot.png) -->
+<p align="center">
+  <img src="docs/promo-1920x1080.png" alt="Meowtopia promo: the title, a feature list, seven cats in different colours, and the handheld console showing an orange cat in the park">
+</p>
 
 ---
 
 ## Contents
 
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Quick start](#quick-start)
 - [How to play](#how-to-play)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Saving, offline time and backups](#saving-offline-time-and-backups)
 - [Progressive Web App](#progressive-web-app)
+- [Notifications](#notifications)
 - [Accessibility](#accessibility)
 - [Browser support](#browser-support)
 - [Privacy](#privacy)
@@ -47,8 +51,15 @@
 - **Saves itself** in the browser. Time spent away is simulated when you come back.
 - **Backup and restore** your cat as a `.json` file. A reset can be undone.
 - **Installable PWA** that runs offline once installed.
+- **Notifications** when your cat wakes up fully rested or gets hungry, sad, tired or dirty, with a built-in test button.
 - **Retro sound effects** made live with the Web Audio API. They can be turned off.
 - **Responsive** layout for phones and desktops. Works with mouse, touch and keyboard.
+
+## Screenshots
+
+![Four gameplay scenes: an orange cat eating at the beach, a white cat playing with yarn at the forest camp, a gray cat napping on Snowy Hill at night, and a hungry black cat at the cat cafe](docs/gameplay.png)
+
+These images were rendered with the game's own drawing code (`sprite.js`, `scenes.js`, `pixelfont.js`), so they show exactly the in-game pixels.
 
 ## Quick start
 
@@ -187,10 +198,12 @@ meowtopia/
 │   ├── cat.js              # Game rules: stats, actions, XP, shop, keychains, mood
 │   ├── storage.js          # localStorage, validation, offline time, backup import/export
 │   ├── pwa.js              # Manifest injection, service worker registration, install prompt
+│   ├── notify.js           # System notifications (Notification API / service worker)
 │   ├── ui.js               # DOM rendering, buttons, toasts, dialogs, themes, keychain
 │   └── game.js             # Boot, game loop, cat behaviour, rendering, event handlers
-└── assets/
-    └── icons/              # App icons (generated from the cat sprite)
+├── assets/
+│   └── icons/              # App icons (generated from the cat sprite)
+└── docs/                   # Promo and gameplay images used in this README
 ```
 
 ### Module design
@@ -206,6 +219,7 @@ flowchart TD
     G --> SP[sprite.js]
     G --> A[audio.js<br/>Sfx]
     G --> P[pwa.js]
+    G --> N[notify.js]
     UI --> PF[pixelfont.js]
     UI --> SP
     UI --> C
@@ -216,7 +230,7 @@ flowchart TD
     SS --> SC
 ```
 
-The scripts load in dependency order: `pixelfont → sprite → scenes → audio → cat → storage → pwa → ui → game`.
+The scripts load in dependency order: `pixelfont → sprite → scenes → audio → cat → storage → pwa → notify → ui → game`.
 
 | Module | Responsibility | Touches the DOM? |
 |---|---|---|
@@ -227,6 +241,7 @@ The scripts load in dependency order: `pixelfont → sprite → scenes → audio
 | `UI` | Turning state into DOM: meters, HUD, buttons, toasts, dialogs, themes, keychain | Yes |
 | `Sfx` | Sound effects, unlocked by the first user gesture | No |
 | `Pwa` | Install prompt and service worker, only on secure origins | Head tags only |
+| `Notify` | Permission handling and showing notifications (through the service worker when there is one) | No |
 | `game.js` | Wiring: owns the state, runs the loops, handles events | Through `UI` |
 
 Game rules (`cat.js`) and persistence (`storage.js`) have no DOM dependencies, so they can be tested in Node with `vm`.
@@ -268,7 +283,7 @@ There are two independent loops:
   | Key | Contents |
   |---|---|
   | `meowtopia.save.v1` | The cat |
-  | `meowtopia.settings.v1` | Sound setting and the time of the last backup |
+  | `meowtopia.settings.v1` | Sound and notification settings, and the time of the last backup |
   | `meowtopia.lastReset.v1` | A copy of the cat from before the last reset, used for undo |
 
   Saves from the old `catPixel.*` keys are migrated automatically.
@@ -298,6 +313,24 @@ There are two independent loops:
 - An **Install app** button appears in the DATA menu when the browser offers installation. On iOS, the menu shows how to use *Share → Add to Home Screen* instead.
 - Once installed, the game asks the browser to keep its storage persistent (`navigator.storage.persist()`), which lowers the chance of the save being evicted.
 
+## Notifications
+
+Open **ALERTS** in the footer and tap **Turn on**. The browser asks for permission once.
+
+| You get a notification when… | Example |
+|---|---|
+| The cat wakes up fully rested (energy reaches 100) | *Mochi woke up fully rested! Time to play.* |
+| Hunger drops below 25 | *Mochi is hungry! Come and fill the food bowl.* |
+| Happiness drops below 25 | *Mochi is feeling lonely. Come and play!* |
+| Energy drops below 20 | *Mochi is very tired and needs a nap.* |
+| Cleanliness drops below 25 | *Mochi needs a bath!* |
+
+- Notifications only appear while you are **not** looking at the game. When the game is visible, the in-game messages already cover it.
+- Each warning fires once, and again only after that stat has recovered by 10 points. Tapping a notification brings the game back to the front.
+- **Testing:** in **ALERTS**, **Send test now** shows a sample notification right away. **Test in 10 sec** waits so you can switch to another tab or minimise the window, and see it the way a real alert would arrive.
+- **Limitation:** Meowtopia has no server, so there is no push. Notifications can only fire while the game is still running: an open tab (even in the background) or a minimised app window. A fully closed tab or app cannot notify. Mobile systems may also pause a backgrounded app after a while.
+- Notifications need a secure origin (`https://` or `localhost`). On Android they are shown through the service worker. On iOS/iPadOS (16.4+) they work only in the installed app.
+
 ## Accessibility
 
 - All buttons have `aria-label`s. Every pixel-text canvas comes with screen-reader text.
@@ -322,6 +355,7 @@ Meowtopia makes **no network requests**: no analytics, no cookies, no accounts. 
 | Add a keychain | Add `{ id, label, price }` to `KEYCHAINS` in `js/cat.js` and a pixel map with the same id to `CHARMS` in `js/ui.js`. |
 | Add a console theme | Add the id to `SHELLS` in `js/cat.js`, an entry to `THEMES` in `js/ui.js`, and a `body[data-shell="…"]` block in `css/style.css`. |
 | Tune the balance | Edit `DECAY`, `SLEEP_ENERGY_GAIN`, `OFFLINE_FACTOR`, `COOLDOWN`, `SHOP` and the rewards in `perform()` in `js/cat.js`. |
+| Add a notification | Call `notifyEvent(tag, text)` in `js/game.js`. The warning texts are in `NOTIFY_TEXT`. |
 | Ship an update to installed players | Bump `CACHE_VERSION` in `sw.js`. If you add a file, also add it to `FILES`. |
 
 ## License
